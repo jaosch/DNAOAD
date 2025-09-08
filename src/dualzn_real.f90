@@ -6,7 +6,8 @@ module dualzn_real
     private
 
     ! public :: binomial, belly, dnd
-    public :: get_value, init, reinit
+    public :: get_val, init, reinit
+    public :: assignment(=)
     public :: operator(+), operator(-), operator(*)
     public :: exp
     public :: matvecmul
@@ -15,6 +16,10 @@ module dualzn_real
         integer :: order
         real(dp), allocatable :: f(:)
     end type dualzn
+
+    interface assignment(=)
+      module procedure assign_dr
+    end interface
 
     interface operator(+)
         module procedure add_d
@@ -64,16 +69,16 @@ module dualzn_real
 contains
     ! ========================================================================
     ! utility
-    elemental function get_value(x, order) result(val)
+    elemental function get_val(x, order) result(val)
         type(dualzn), intent(in) :: x
         integer, intent(in) :: order
         real(dp) :: val
         val = x%f(order)
-    end function get_value
+    end function get_val
 
     ! ========================================================================
     ! init
-    pure subroutine init(x, order)
+    elemental subroutine init(x, order)
         integer, intent(in) :: order
         class(dualzn), intent(inout) :: x
         x%order = order
@@ -82,7 +87,7 @@ contains
     end subroutine init
 
     ! reinit
-    pure subroutine reinit(x, order)
+    elemental subroutine reinit(x, order)
         integer, intent(in) :: order
         class(dualzn), intent(inout) :: x
         x%order = order
@@ -90,6 +95,15 @@ contains
         allocate(x%f(0:order))
         x%f = 0.0_dp
     end subroutine reinit
+
+    ! ========================================================================
+    ! assign
+    elemental subroutine assign_dr(x, y)
+      type(dualzn), intent(inout) :: x
+      real(dp), intent(in) :: y
+      x%f = 0.0_dp
+      x%f(0) = y
+    end subroutine assign_dr
 
     ! ========================================================================
     ! add
@@ -114,6 +128,7 @@ contains
         real(dp), intent(in) :: y
         type(dualzn) :: z
         call init(z, x%order)
+        z = x
         z%f(0) = x%f(0) + y
     end function add_dr
 
@@ -122,25 +137,30 @@ contains
         type(dualzn), intent(in) :: y
         type(dualzn) :: z
         call init(z, y%order)
+        z = y
         z%f(0) = x + y%f(0)
     end function add_rd
 
     ! ========================================================================
     ! minus
     elemental function minus_d(x) result(y)
-        type(dualzn), intent(in) :: x
-        type(dualzn) :: y
-        y = x
+      type(dualzn), intent(in) :: x
+      type(dualzn) :: y
+      integer :: k
+      call init(y, x%order)
+      do k = 0, x%order
+        y%f(k) = -x%f(k)
+      end do
     end function minus_d
 
     elemental function minus_dd(x, y) result(z)
-        type(dualzn), intent(in) :: x, y
-        type(dualzn) :: z
-        integer :: k
-        call init(z, x%order)
-        do k = 0, x%order
-            z%f(k) = x%f(k) - y%f(k)
-        end do
+      type(dualzn), intent(in) :: x, y
+      type(dualzn) :: z
+      integer :: k
+      call init(z, x%order)
+      do k = 0, x%order
+          z%f(k) = x%f(k) - y%f(k)
+      end do
     end function minus_dd
 
     elemental function minus_dr(x, y) result(z)
@@ -148,6 +168,7 @@ contains
         real(dp), intent(in) :: y
         type(dualzn) :: z
         call init(z, x%order)
+        z = x
         z%f(0) = x%f(0) - y
     end function minus_dr
 
@@ -156,6 +177,7 @@ contains
         type(dualzn), intent(in) :: y
         type(dualzn) :: z
         call init(z, y%order)
+        z = -y
         z%f(0) = x - y%f(0)
     end function minus_rd
 
